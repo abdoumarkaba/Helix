@@ -111,11 +111,6 @@ The following is the complete structured log from a real game launch attempt. St
 
 ## Known Issues Already Identified (do not re-report these, they're being tracked)
 
-The following four issues in `promote_report.rs` are already known:
-1. `Err(_e)` discards the actual TOML parse error message
-2. The `--json` flag is parsed but never consulted — output is always JSON
-3. `&exe_hash[7..9]` is a bare byte-slice index that will panic on malformed input
-4. Missing tracing instrumentation in the promotion pipeline
 
 ---
 
@@ -204,7 +199,7 @@ Audit every value returned by the detection phase:
 
 - Detection says `DXVK not available` but planning selects `TranslationLayer::Dxvk`. GE-Proton bundles its own DXVK internally. Does the planner correctly distinguish between "system DXVK" and "bundled DXVK inside runner"? Are DXVK-specific env vars (like `DXVK_STATE_CACHE_PATH`, `DXVK_ASYNC`) correctly set for bundled-DXVK scenarios?
 - `GameMode not available` is detected. The plan still references MangoHud. Is MangoHud being injected via `LD_PRELOAD` or via the `mangohud` wrapper binary? Does it degrade gracefully if MangoHud is not actually in the `LD_LIBRARY_PATH` at launch time?
-- The `--json` flag in `promote_report.rs` is dead code. Is there any other dead-flag-style issue in the main `play` CLI where a flag is parsed but silently ignored?
+- Is there any dead-flag-style issue in the main `helix` CLI where a flag is parsed but silently ignored?
 
 ### Category 11 — Timing, Blocking, and UX
 

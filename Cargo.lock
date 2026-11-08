@@ -573,10 +573,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "helix-db-tools"
-version = "0.1.0"
-
-[[package]]
 name = "helix-helper"
 version = "0.1.0"
 dependencies = [

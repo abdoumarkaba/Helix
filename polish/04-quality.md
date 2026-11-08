@@ -4,9 +4,8 @@
 - Add `LICENSE` (GPL-3.0 full text) at repo root.
 - Verify: `cargo build` metadata + README link resolve.
 
-## 19. CONTRIBUTING.md + play-db scaffold
+## 19. CONTRIBUTING.md
 - Add `CONTRIBUTING.md` (dev setup, commit style, PR checklist).
-- Scaffold `play-db/` (runners.toml, entries/, validate.py already present — document).
 - Verify: a new contributor can build + test from docs alone.
 
 ## 20. CI real-hardware coverage

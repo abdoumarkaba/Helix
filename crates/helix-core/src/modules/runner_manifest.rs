@@ -1,9 +1,8 @@
 #![allow(clippy::pedantic)]
 //! Hardcoded runner manifest for local functionality.
 //!
-//! This module provides a default set of ProtonGE runners without requiring
-//! an external play-db repository. The SHA512 checksums are placeholders that
-//! will be verified during download.
+//! This module provides a default set of ProtonGE runners. The SHA512 checksums
+//! are placeholders that will be verified during download.
 
 use crate::models::environment::RunnerType;
 use crate::models::plan::{RunnerRelease, RunnersManifest};

@@ -702,21 +702,7 @@ impl Orchestrator {
             reason: "no environment in planning phase".to_string(),
         })?;
 
-        let _ = self.fetch_database();
-
-        // Prefer a local play-db cache when available; fall back to defaults.
-        let db_root = Self::db_root();
-        let reader: Box<dyn crate::modules::database_client::DatabaseReader> =
-            if db_root.join("runners.toml").exists() {
-                Box::new(crate::modules::database_client::DatabaseClient::new(db_root))
-            } else {
-                Box::new(crate::modules::database_client::NoopDatabaseReader::with_manifest(
-                    crate::modules::runner_manifest::get_default_manifest(),
-                ))
-            };
-
-        let planning =
-            PlanningModule::new(self.runners_root.clone(), self.prefix_root.clone(), Some(reader));
+        let planning = PlanningModule::new(self.runners_root.clone(), self.prefix_root.clone());
 
         let plan = planning.plan(env)?;
 
@@ -726,33 +712,6 @@ impl Orchestrator {
 
         info!(event = "phase_complete", phase = "planning", "Planning phase complete");
         Ok(())
-    }
-
-    /// Validate the local play-db cache (no network access at launch time).
-    #[allow(dead_code)]
-    fn fetch_database(&self) -> Result<(), PlayError> {
-        let root = Self::db_root();
-        if !root.exists() {
-            return Ok(());
-        }
-        // Validate that runners.toml parses if present; ignore failures.
-        let client = crate::modules::database_client::DatabaseClient::new(root);
-        let _ = crate::modules::database_client::DatabaseReader::load_runners_manifest(&client);
-        Ok(())
-    }
-
-    /// Resolve the play-db root, preferring helix/db with a legacy play/db fallback.
-    fn db_root() -> PathBuf {
-        let base = dirs::data_dir().unwrap_or_else(|| PathBuf::from("~/.local/share"));
-        let helix = base.join("helix").join("db");
-        if helix.exists() {
-            return helix;
-        }
-        let legacy = base.join("play").join("db");
-        if legacy.exists() {
-            return legacy;
-        }
-        helix
     }
 
     /// Confirmation phase: display plan and get user approval.
@@ -1536,17 +1495,23 @@ impl Orchestrator {
         use std::path::Path;
         // pkexec availability
         if self.cmd_runner.run_command("pkexec", &["--version"]).is_err() {
-            self.report_progress("Warning: pkexec not found; system tweaks requiring privileges will fail.");
+            self.report_progress(
+                "Warning: pkexec not found; system tweaks requiring privileges will fail.",
+            );
         }
         // helix-helper binary on PATH
         if self.cmd_runner.run_command("helix-helper", &["--version"]).is_err()
             && self.cmd_runner.run_command("play-helper", &["--version"]).is_err()
         {
-            self.report_progress("Warning: helix-helper not found on PATH; privileged tweaks may be unavailable.");
+            self.report_progress(
+                "Warning: helix-helper not found on PATH; privileged tweaks may be unavailable.",
+            );
         }
         // polkit policy file
         if !Path::new("/usr/share/polkit-1/actions/com.github.abdoumarkt.play.policy").exists() {
-            self.report_progress("Warning: polkit policy not installed; password prompts may fail.");
+            self.report_progress(
+                "Warning: polkit policy not installed; password prompts may fail.",
+            );
         }
     }
 
@@ -1731,7 +1696,8 @@ mod tests {
                         dxvk_installed: false,
                         proton_available: false,
                         vulkan_available: false,
-                        mangohud_installed: false,                    },
+                        mangohud_installed: false,
+                    },
                 },
                 graphics: crate::models::environment::GraphicsConfig {
                     translation_layer: crate::models::environment::TranslationLayer::Native,

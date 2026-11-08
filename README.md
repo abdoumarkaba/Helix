@@ -412,12 +412,6 @@ helix/
 │   │
 │   ├── helix-helper/        # Privileged helper (polkit)
 │   │   └── src/main.rs      # Whitelisted sysctl/sysfs writes
-│   │
-│   └── helix-db-tools/      # Database maintenance utilities
-│
-├── helix-db/                # Community game database
-│   ├── runners.toml         # Proton-GE manifest with SHA256
-│   └── entries/             # Per-game compatibility notes
 │
 ├── tests/
 │   └── fixtures/            # PE binaries, procfs fixtures
@@ -507,7 +501,7 @@ Tweaks are defined as pure data in `TweakRegistry`. See `tweak.md` for the full 
 
 Contributions are welcome! Please read:
 
-> **Note**: The codebase is currently transitioning from "play" to "helix" naming. You may see references to `play` in paths (e.g., `~/.local/share/play/`, `play-core`, `play-helper`) until the migration is complete. The binary will be renamed to `helix` in the next release.
+> **Note**: Some internal paths and crate names still use the legacy `play` prefix (e.g. `~/.local/share/play/`). These are retained for backward compatibility with existing user data.
 
 - `DESIGN.md` for architecture philosophy
 - `.clinerules` for code standards

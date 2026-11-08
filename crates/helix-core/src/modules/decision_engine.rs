@@ -161,35 +161,28 @@ impl DecisionEngine {
         _anti_cheat: &[AntiCheat],
         manifest: &RunnersManifest,
         identity: &GameIdentity,
-        db_runner_type_override: Option<RunnerType>,
-        db_version_floor: Option<Version>,
     ) -> Result<(RunnerType, Version, ResolutionDecision), PlayError> {
-        // play-db override takes precedence when present.
-        let runner_type = if let Some(rt) = db_runner_type_override {
-            rt
+        // Default to Proton CachyOS 11 when available in the manifest — more
+        // reliable on this system than GE-Proton. Fall back to ProtonGE for
+        // manifests that only provide GE-Proton releases.
+        let cachy_candidates: Vec<&crate::models::plan::RunnerRelease> = manifest
+            .runners
+            .iter()
+            .filter(|r| r.runner_type == RunnerType::ProtonCachyOS)
+            .collect();
+        let runner_type = if cachy_candidates.is_empty() {
+            RunnerType::ProtonGE
+        } else if runner_installed_locally(RunnerType::ProtonCachyOS) {
+            RunnerType::ProtonCachyOS
+        } else if runner_installed_locally(RunnerType::ProtonGE) {
+            // Prefer a runner the user already has installed over downloading
+            // a new one, even if the manifest advertises Proton CachyOS.
+            RunnerType::ProtonGE
         } else {
-            // Default to Proton CachyOS 11 when available in the manifest — more
-            // reliable on this system than GE-Proton. Fall back to ProtonGE for
-            // manifests that only provide GE-Proton releases.
-            let cachy_candidates: Vec<&crate::models::plan::RunnerRelease> = manifest
-                .runners
-                .iter()
-                .filter(|r| r.runner_type == RunnerType::ProtonCachyOS)
-                .collect();
-            if cachy_candidates.is_empty() {
-                RunnerType::ProtonGE
-            } else if runner_installed_locally(RunnerType::ProtonCachyOS) {
-                RunnerType::ProtonCachyOS
-            } else if runner_installed_locally(RunnerType::ProtonGE) {
-                // Prefer a runner the user already has installed over downloading
-                // a new one, even if the manifest advertises Proton CachyOS.
-                RunnerType::ProtonGE
-            } else {
-                RunnerType::ProtonCachyOS
-            }
+            RunnerType::ProtonCachyOS
         };
 
-        let version_floor: Option<Version> = db_version_floor;
+        let version_floor: Option<Version> = None;
 
         let candidates: Vec<&crate::models::plan::RunnerRelease> = manifest
             .runners
@@ -811,7 +804,8 @@ mod tests {
                 dxvk_installed: false,
                 proton_available: false,
                 vulkan_available: false,
-                mangohud_installed: false,            },
+                mangohud_installed: false,
+            },
         }
     }
 
@@ -1273,7 +1267,7 @@ mod tests {
         let manifest = RunnersManifest { runners: vec![] };
         let identity = make_identity();
 
-        let result = DecisionEngine::select_runner(&[], &manifest, &identity, None, None);
+        let result = DecisionEngine::select_runner(&[], &manifest, &identity);
         assert!(
             matches!(result, Err(PlayError::NoRunnerAvailable { .. })),
             "expected NoRunnerAvailable on empty manifest, got: {result:?}"

@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/helix-cli", "crates/helix-core", "crates/helix-helper", "crates/helix-db-tools"]
+members = ["crates/helix-cli", "crates/helix-core", "crates/helix-helper"]
 resolver = "2"
 
 [workspace.package]

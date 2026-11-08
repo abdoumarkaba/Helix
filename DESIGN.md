@@ -63,7 +63,7 @@ for downloads. Clear section headers.
 
 - Path sanitization on all user-supplied paths
 - SHA256 verification on all downloaded runners
-- Schema validation on all play-db entries
+
 - `play-helper` whitelist for privileged operations
 - No shell interpolation, no `sh -c`, no `shell: true`
 
@@ -240,7 +240,6 @@ play/
 │   ├── play-cli/        # Binary crate — CLI entry point
 │   ├── play-core/       # Library crate — all logic
 │   ├── play-helper/     # Privileged helper binary
-│   └── play-db-tools/   # DB maintenance utilities
 ├── .cargo/config.toml   # -D warnings enforced
 ├── .github/workflows/   # CI + cross-distro
 ├── tests/fixtures/      # PE binaries + DB fixtures

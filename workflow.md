@@ -56,7 +56,7 @@ is a wrong fix even if it closes the ticket.
 10. **All `/proc`, `/sys` reads/writes go through an injectable root**
     (`proc_root` / `sys_root`) so they stay testable.
 11. **Typed enums, not string matching**, for distro/vendor detection.
-12. **`play-db` entries are pure data.** No executable fields, ever —
+12. **Runner manifest entries are pure data.** No executable fields, ever —
     nothing in this backlog should add one.
 13. **`play-helper`'s whitelist is the sole source of truth** for what the
     privileged binary will touch. The only acceptable change to it in this
@@ -213,7 +213,7 @@ layer under the Plan→Confirm→Execute contract.*
 - **Files:** paths in `crates/play-cli/src/main.rs`,
   `crates/play-core/src/*`, `README`, `CLAUDE.md`; data dir
   `~/.local/share/play/` → `~/.local/share/helix/`. Crates:
-  `play-core`/`play-cli`/`play-helper`/`play-db-tools` → `helix-*`
+  `play-core`/`play-cli`/`play-helper` → `helix-*`
   (Cargo.toml package names + workspace members + all `use play_core::...`
   / `use play_cli::...` imports).
 - **Problem:** the CLI already presents itself as `helix` in places (see
@@ -286,16 +286,10 @@ layer under the Plan→Confirm→Execute contract.*
 - **Fix:** add `LICENSE` (GPL-3.0 full text) at the repo root.
 - **Verify:** `cargo build` metadata and the README's license link resolve.
 
-#### Item 19 — CONTRIBUTING.md + play-db scaffold
+#### Item 19 — CONTRIBUTING.md
 - **Type/scope:** `docs(contributing)`
 - **Fix:** add `CONTRIBUTING.md` (dev setup, commit style, PR checklist).
-  Scaffold/document `play-db/` (`runners.toml`, `entries/`; `validate.py`
-  already exists — document it, don't rewrite it).
 - **Verify:** a new contributor can build and test from the docs alone.
-- **Open question:** `play-db` is a separate repo per the blueprint and is
-  *not* one of the four crates renamed in Item 11. Flag to the project
-  owner whether it should become `helix-db` for naming consistency — don't
-  rename it unilaterally under this item.
 
 #### Item 20 — CI real-hardware coverage
 - **Type/scope:** `chore(ci)`
@@ -448,8 +442,7 @@ before touching code.
     estimated wait and a progress hint.
 26. **Wayland "not responding" handling** — raise the compositor timeout
     guidance, or auto-set `WAYLAND_DEBUG`.
-27. **Persistent play-db integration** — re-enable `fetch_database()` in
-    `orchestrator.rs`; wire `DbEntry` into `PlanBuilder`.
+27. **(removed)** — sunset.
 28. **Metrics aggregation across sessions** — extend `--review-mangohud`
     with a trend view (avg FPS over the last N runs per game).
 
@@ -467,7 +460,7 @@ before touching code.
 - [ ] 6 — `cargo clippy --workspace -- -D warnings` is clean
 - [ ] 12 — `helix %command%` works as a Steam launch option
 - [ ] 18 — LICENSE present
-- [ ] 19 — CONTRIBUTING.md present; play-db scaffold documented
+- [ ] 19 — CONTRIBUTING.md present
 - [ ] 20 — CI has both a container job and a GPU-hardware job
 - [ ] 7 — NVIDIA VBIOS max clock detected
 - [ ] 8 — Vulkan version / DX12 feature level detected

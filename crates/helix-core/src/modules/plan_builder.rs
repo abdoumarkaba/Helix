@@ -27,7 +27,6 @@ pub struct PlanBuilder<'a> {
     manifest: &'a RunnersManifest,
     prefix_root: PathBuf,
     runners_install_root: PathBuf,
-    db_entry: Option<crate::models::plan::DbEntry>,
 }
 
 impl<'a> PlanBuilder<'a> {
@@ -36,9 +35,8 @@ impl<'a> PlanBuilder<'a> {
         manifest: &'a RunnersManifest,
         prefix_root: PathBuf,
         runners_install_root: PathBuf,
-        db_entry: Option<crate::models::plan::DbEntry>,
     ) -> Self {
-        Self { env, manifest, prefix_root, runners_install_root, db_entry }
+        Self { env, manifest, prefix_root, runners_install_root }
     }
 
     /// Build the GamePlan. Pure: no filesystem writes, no system calls.
@@ -53,7 +51,7 @@ impl<'a> PlanBuilder<'a> {
             hard_blocks.push(e.to_string());
             info!("Hard block found: {}", e);
             // Return early plan with hard block — Orchestrator will not proceed.
-            return Ok(self.early_fail_plan(hard_blocks, false));
+            return Ok(self.early_fail_plan(hard_blocks));
         }
         info!("No hard blocks found");
 
@@ -96,15 +94,10 @@ impl<'a> PlanBuilder<'a> {
 
         // --- 6. Runner ---
         info!("Selecting runner...");
-        let db_hit = self.db_entry.is_some();
-        let db_runner_type_override = self.db_entry.as_ref().and_then(|e| e.runner_type_override);
-        let db_version_floor = self.db_entry.as_ref().and_then(|e| e.runner_version_min.clone());
         let (runner_type, runner_version, dec) = DecisionEngine::select_runner(
             &self.env.identity.anti_cheat,
             self.manifest,
             &self.env.identity,
-            db_runner_type_override,
-            db_version_floor,
         )?;
         info!("Runner: {:?} {}", runner_type, runner_version);
         decisions.push(dec);
@@ -142,13 +135,8 @@ impl<'a> PlanBuilder<'a> {
         let (prefix_arch, dec) = DecisionEngine::select_prefix_arch(self.env.identity.pe_arch);
         decisions.push(dec);
 
-        let (mut windows_version, dec) =
+        let (windows_version, dec) =
             DecisionEngine::select_windows_version(self.env.identity.dx_version);
-        if let Some(entry) = &self.db_entry {
-            if let Some(wv) = entry.windows_version_override {
-                windows_version = wv;
-            }
-        }
         info!("Prefix: {:?}, Windows: {:?}", prefix_arch, windows_version);
         decisions.push(dec);
 
@@ -195,17 +183,6 @@ impl<'a> PlanBuilder<'a> {
         // Fill prefix
         env.prefix.arch = prefix_arch;
         env.prefix.windows_version = windows_version;
-
-        // Apply play-db entry overrides (roadmap item 27).
-        if let Some(entry) = &self.db_entry {
-            env.prefix.dll_overrides = entry.dll_overrides.clone();
-            for (k, v) in &entry.extra_env_vars {
-                env.launch.env.insert(k.clone(), v.clone());
-            }
-            if let Some(notes) = &entry.notes {
-                warnings.push(PlanWarning { message: notes.clone(), install_hint: None });
-            }
-        }
 
         // Fill system tuning
         for t in &tweaks {
@@ -387,7 +364,6 @@ impl<'a> PlanBuilder<'a> {
             prefix_action,
             launch_action,
             tweaks,
-            db_hit, // Set to false at line 60 (no play-db in local mode)
         })
     }
 
@@ -615,7 +591,9 @@ impl<'a> PlanBuilder<'a> {
                     });
                 }
             },
-            GpuVendor::AMD | GpuVendor::Intel if !self.env.hardware.gaming_tools.vulkan_available => {
+            GpuVendor::AMD | GpuVendor::Intel
+                if !self.env.hardware.gaming_tools.vulkan_available =>
+            {
                 packages.push(RequiredPackage {
                     name: "mesa-vulkan-drivers".to_owned(),
                     reason: "Mesa Vulkan drivers for AMD/Intel GPUs.".to_owned(),
@@ -644,7 +622,7 @@ impl<'a> PlanBuilder<'a> {
         }
     }
 
-    fn early_fail_plan(self, hard_blocks: Vec<String>, db_hit: bool) -> GamePlan {
+    fn early_fail_plan(self, hard_blocks: Vec<String>) -> GamePlan {
         use crate::models::plan::{LaunchAction, PrefixAction, RunnerAction};
         let exe_path = self.env.identity.exe_path.clone();
         let working_dir = exe_path.parent().map(|p| p.to_path_buf()).unwrap_or_default();
@@ -666,7 +644,6 @@ impl<'a> PlanBuilder<'a> {
                 ulimit_nofile: None,
             },
             tweaks: Vec::new(),
-            db_hit,
         }
     }
 }

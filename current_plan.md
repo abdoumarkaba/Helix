@@ -35,7 +35,7 @@ Add --detect-only CLI flag to helix binary, create test fixtures directory, upda
 - **Total: 161 tests passing**
 
 ### Workspace Structure
-- 4 crates: play-cli (binary: helix), play-core, play-helper (binary: helix-helper), play-db-tools
+- 3 crates: play-cli (binary: helix), play-core, play-helper (binary: helix-helper)
 - **No play-detect-only binary exists** - CI references non-existent binary
 
 ---

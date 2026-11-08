@@ -598,19 +598,99 @@ mod tests {
     fn package_for_all_capabilities() {
         use Capability::*;
         let apt = AptPm;
-        for cap in [GameMode, MangoHud, Vulkan, VulkanTools, WineBase, CabExtract, GpuDriverNvidia, GpuDriverMesa, VulkanLoader, VulkanIcdMesa, VulkanIcdNvidia, LinuxFirmware, Wine32, VulkanLoader32, Tar, Zstd, Curl, LinuxTools, Tuned] {
+        for cap in [
+            GameMode,
+            MangoHud,
+            Vulkan,
+            VulkanTools,
+            WineBase,
+            CabExtract,
+            GpuDriverNvidia,
+            GpuDriverMesa,
+            VulkanLoader,
+            VulkanIcdMesa,
+            VulkanIcdNvidia,
+            LinuxFirmware,
+            Wine32,
+            VulkanLoader32,
+            Tar,
+            Zstd,
+            Curl,
+            LinuxTools,
+            Tuned,
+        ] {
             assert!(apt.package_for(cap).is_some());
         }
         let dnf = DnfPm;
-        for cap in [GameMode, MangoHud, Vulkan, VulkanTools, WineBase, CabExtract, GpuDriverNvidia, GpuDriverMesa, VulkanLoader, VulkanIcdMesa, VulkanIcdNvidia, LinuxFirmware, Wine32, VulkanLoader32, Tar, Zstd, Curl, LinuxTools, Tuned] {
+        for cap in [
+            GameMode,
+            MangoHud,
+            Vulkan,
+            VulkanTools,
+            WineBase,
+            CabExtract,
+            GpuDriverNvidia,
+            GpuDriverMesa,
+            VulkanLoader,
+            VulkanIcdMesa,
+            VulkanIcdNvidia,
+            LinuxFirmware,
+            Wine32,
+            VulkanLoader32,
+            Tar,
+            Zstd,
+            Curl,
+            LinuxTools,
+            Tuned,
+        ] {
             assert!(dnf.package_for(cap).is_some());
         }
         let pacman = PacmanPm;
-        for cap in [GameMode, MangoHud, Vulkan, VulkanTools, WineBase, CabExtract, GpuDriverNvidia, GpuDriverMesa, VulkanLoader, VulkanIcdMesa, VulkanIcdNvidia, LinuxFirmware, Wine32, VulkanLoader32, Tar, Zstd, Curl, LinuxTools, Tuned] {
+        for cap in [
+            GameMode,
+            MangoHud,
+            Vulkan,
+            VulkanTools,
+            WineBase,
+            CabExtract,
+            GpuDriverNvidia,
+            GpuDriverMesa,
+            VulkanLoader,
+            VulkanIcdMesa,
+            VulkanIcdNvidia,
+            LinuxFirmware,
+            Wine32,
+            VulkanLoader32,
+            Tar,
+            Zstd,
+            Curl,
+            LinuxTools,
+            Tuned,
+        ] {
             assert!(pacman.package_for(cap).is_some());
         }
         let zypper = ZypperPm;
-        for cap in [GameMode, MangoHud, Vulkan, VulkanTools, WineBase, CabExtract, GpuDriverNvidia, GpuDriverMesa, VulkanLoader, VulkanIcdMesa, VulkanIcdNvidia, LinuxFirmware, Wine32, VulkanLoader32, Tar, Zstd, Curl, LinuxTools, Tuned] {
+        for cap in [
+            GameMode,
+            MangoHud,
+            Vulkan,
+            VulkanTools,
+            WineBase,
+            CabExtract,
+            GpuDriverNvidia,
+            GpuDriverMesa,
+            VulkanLoader,
+            VulkanIcdMesa,
+            VulkanIcdNvidia,
+            LinuxFirmware,
+            Wine32,
+            VulkanLoader32,
+            Tar,
+            Zstd,
+            Curl,
+            LinuxTools,
+            Tuned,
+        ] {
             assert!(zypper.package_for(cap).is_some());
         }
     }

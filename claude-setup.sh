@@ -170,7 +170,6 @@ target/
 **/*.d
 
 # Large data files
-play-db/
 **/*.exe
 tests/fixtures/binaries/*.exe
 

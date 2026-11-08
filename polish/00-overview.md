@@ -19,7 +19,7 @@ many files need removal, cost guide, workflows, etc for final release
 3. Finish naming migration #11 — biggest "amateurish" signal.
 4. Make Clippy green #6 so CI is meaningful.
 5. Ship Steam integration #12 — the feature that makes it actually useful.
-6. Add LICENSE + CONTRIBUTING + play-db scaffold #18–#20.
+6. Add LICENSE + CONTRIBUTING #18–#20.
 7. Detection enhancements #7–#10.
 8. Quality/UX items #13–#17, #21–#22.
 9. Roadmap #24–#28 as time permits.

@@ -112,7 +112,7 @@ D3D12 → TranslationLayer::Vkd3dProton
 D3D9/10/11/8 → TranslationLayer::Dxvk
 Denuvo or EAC(linux_supported: true) → DxvkConfig.async_compile = false
 Default runner: ProtonCachyOS 11 (ProtonCachyOS variant) when available, otherwise ProtonGE
-Version: query play-db for version_min, then select LATEST stable above floor from runners.toml
+Version: select LATEST stable from runners.toml
 NEVER hardcode a version string like "9.10". NEVER.
 
 System tweaks (critical formulas — do not approximate):
@@ -200,7 +200,7 @@ text✗ String comparisons for distro/vendor detection ("ubuntu".contains(...))
   → AMD arms return TweakDecision::NotApplicable. Silent, clean, never an error.
 
 ✗ Making any runtime network call for AI inference or decision-making
-  → play is a deterministic binary. play-db cache is the ONLY knowledge source at runtime.
+  → play is a deterministic binary. No external knowledge source at runtime.
 
 ✗ Assuming Wine prefix creation always succeeds silently
   → wine --version first, capture stderr, parse wineserver PID, wait for initialization.
@@ -217,11 +217,5 @@ textplay (unprivileged)  →  play-helper (narrow privilege boundary)
                          Logs every privileged operation with timestamp
 Never run the main binary as root. The helper binary handles: sysctl writes, nvidia-smi
 perf changes, ulimit conf file writes. Read /proc /sys directly as the user.
-play-db Design (separate repo)
-play-db is a community database of per-game configuration. play reads it as a local cache.
-It is NEVER fetched at game launch time (only on play --update-db).
-Entry format: TOML files at entries/{hash[0:2]}/{hash}/default.toml (+ optional nvidia.toml).
-Runner manifest: runners.toml — lists available GE-Proton versions with SHA256.
-Confidence scores: computed by tools/compute_confidence.py, never manually assigned.
-text```markdown
+
 

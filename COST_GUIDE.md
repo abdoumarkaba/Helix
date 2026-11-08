@@ -49,7 +49,6 @@ what you want and just need it typed out.
 - Adding a field to an existing struct (you know the type, just need the boilerplate)
 - Renaming a variable or function across multiple files
 - Writing a new test that follows an existing pattern
-- Generating a play-db entry TOML (you have all the data, just need it formatted)
 - Explaining what a short function does
 - Asking "is this valid TOML?"
 

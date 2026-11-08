@@ -6,7 +6,7 @@ Produce a structured written plan. Do NOT write any code yet.
 
 ## Step 1: Identify Affected Modules
 List every module in the pipeline that this change touches (DetectionModule, PlanningModule,
-ExecutionModules, Orchestrator, play-helper, play-db). For each, describe what input it
+ExecutionModules, Orchestrator, play-helper). For each, describe what input it
 receives and what output it produces for this feature.
 
 ## Step 2: New Types Required

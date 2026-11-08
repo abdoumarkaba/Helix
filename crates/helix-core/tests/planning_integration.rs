@@ -11,7 +11,6 @@ fn planning_module() -> PlanningModule {
     PlanningModule::new(
         PathBuf::from("/tmp/play-test-runners"),
         PathBuf::from("/tmp/play-test-prefixes"),
-        None,
     )
 }
 
@@ -87,7 +86,8 @@ fn base_env(dx: DirectXVersion, pe_arch: PeArchitecture) -> GameEnvironment {
                 dxvk_installed: false,
                 proton_available: false,
                 vulkan_available: false,
-                mangohud_installed: false,            },
+                mangohud_installed: false,
+            },
         },
         graphics: GraphicsConfig {
             translation_layer: TranslationLayer::Dxvk,
@@ -180,7 +180,6 @@ fn full_plan_d3d12_selects_vkd3d() {
     let plan = module.plan(&env).unwrap();
 
     assert_eq!(plan.env.graphics.translation_layer, TranslationLayer::Vkd3dProton);
-    assert!(!plan.db_hit, "db_hit should be false in local mode");
 }
 
 #[test]
@@ -229,17 +228,6 @@ fn laptop_gpu_has_no_class_c_tweaks_applied() {
             );
         }
     }
-}
-
-#[test]
-fn no_db_entry_local_mode() {
-    // In local mode, db_hit is always false since play-db is disabled
-    let env = base_env(DirectXVersion::D3D9, PeArchitecture::X86_64);
-
-    let module = planning_module();
-    let plan = module.plan(&env).unwrap();
-
-    assert!(!plan.db_hit, "db_hit should be false in local mode (play-db disabled)");
 }
 
 #[test]

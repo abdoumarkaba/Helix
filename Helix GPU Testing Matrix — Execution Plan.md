@@ -57,7 +57,7 @@ Real math: a 5-minute launch-test run on a $0.15/hr box costs \~$0.0125. A 300-r
 
 Script against each provider's CLI/API (`vastai` CLI, RunPod's `runpod` Python SDK): spin pod with pinned image + GPU filter → pull (near-instant, pre-baked) → run harness (launch, hold N seconds, parse MangoHud log for FPS>0, check exit code/crash, run `play --undo`, diff `/proc/sys` values restored against rollback manifest) → write result → destroy pod immediately (per-second billing on both platforms — don't let idle pods eat budget).
 
-Write results in the existing `report.schema.json` / `reports/{year}/{month}/{id}.toml` format instead of inventing a new one — this runs straight through the existing `promote_report.rs` pipeline (even with its currently tracked bugs) and produces real validated `play-db` entries as a byproduct of testing, not just pass/fail logs.
+Write results as plain pass/fail logs for this run; the reporting pipeline is out of scope.
 
 If this becomes a recurring CI thing rather than a one-off sweep, the upgrade path is registering a pod as a self-hosted GitHub Actions runner against the existing `ci.yml`/`cross-distro.yml`. Skip that for this first pass — a bespoke script is faster to stand up for a bounded $50 run.
 
@@ -76,4 +76,4 @@ If this becomes a recurring CI thing rather than a one-off sweep, the upgrade pa
 5. Run the logic-matrix fixture suite expansion in parallel — free, should happen regardless of cloud testing.
 6. Run the prioritized Phase 5 regression checks first.
 7. Run the full GPU-gen × driver × DX-path × engine matrix.
-8. Feed passing results through `promote_report.rs` into `play-db`.
+8. Record results; no promotion pipeline.

@@ -5,7 +5,7 @@ use indexmap::IndexMap;
 use semver::Version;
 use serde::{Deserialize, Serialize};
 
-use super::environment::{DllOverride, GpuVendor, RunnerType, WindowsVersion, WineArch};
+use super::environment::{GpuVendor, RunnerType, WindowsVersion, WineArch};
 
 // ---------------------------------------------------------------------------
 // GamePlan — the output of PlanningModule shown to user before confirmation
@@ -32,8 +32,6 @@ pub struct GamePlan {
     pub launch_action: LaunchAction,
     /// Every tweak decision, including NotApplicable entries (for audit trail).
     pub tweaks: Vec<PlannedTweak>,
-    /// Whether a play-db entry was found and used for this game.
-    pub db_hit: bool,
 }
 
 // ---------------------------------------------------------------------------
@@ -224,39 +222,10 @@ pub struct PlanWarning {
 }
 
 // ---------------------------------------------------------------------------
-// play-db types
+// Runner manifest types
 // ---------------------------------------------------------------------------
 
-/// A play-db entry deserialized from the local cache (TOML).
-/// Source: ~/.local/share/play/db/{hash[0:2]}/{hash}/default.toml
-#[derive(Debug, Clone, Deserialize)]
-pub struct DbEntry {
-    /// Version floor — planning picks the highest available runner above this.
-    pub runner_version_min: Option<Version>,
-    /// Override default runner type (e.g. wine-ge for very old 32-bit games).
-    pub runner_type_override: Option<RunnerType>,
-    #[serde(default)]
-    pub dll_overrides: Vec<DllOverride>,
-    #[serde(default)]
-    pub extra_env_vars: IndexMap<String, String>,
-    pub windows_version_override: Option<WindowsVersion>,
-    pub notes: Option<String>,
-}
-
-impl Default for DbEntry {
-    fn default() -> Self {
-        Self {
-            runner_version_min: None,
-            runner_type_override: None,
-            dll_overrides: Vec::new(),
-            extra_env_vars: IndexMap::new(),
-            windows_version_override: None,
-            notes: None,
-        }
-    }
-}
-
-/// One entry in the runners.toml manifest (play-db).
+/// One entry in the runners.toml manifest.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RunnerRelease {
     pub runner_type: RunnerType,
@@ -265,7 +234,7 @@ pub struct RunnerRelease {
     pub sha512: String,
 }
 
-/// Deserialized runners.toml from local play-db cache.
+/// Deserialized runners.toml manifest.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RunnersManifest {
     pub runners: Vec<RunnerRelease>,

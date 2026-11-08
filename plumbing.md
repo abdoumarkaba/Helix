@@ -1,5 +1,5 @@
 Key findings to keep in mind
-1. Plan references tooling that does not exist in this repo. There is no promote_report.rs, report.schema.json, reports/{year}/{month}/{id}.toml, Dockerfile, or harness script. helix-db-tools is a one-line placeholder. Step 8 ("feed results through promote_report.rs") cannot run as written; the reporting pipeline must be built or the plan adjusted.
+1. Plan references tooling that does not exist in this repo. There is no Dockerfile harness beyond the minimal one, and no report pipeline. The reporting pipeline is discarded; results are plain logs.
 2. DXVK cache path is already set in code. plan_builder.rs sets DXVK_STATE_CACHE_PATH to ~/.local/share/helix/cache/<exe_hash> and STEAM_COMPAT_DATA_PATH/WINEPREFIX layout. The plan's "DXVK_STATE_CACHE_PATH is missing" premise may be stale — the regression needs reproducing, not assuming.
 3. Logic-matrix gaps match the plan: GameEngine has no GameMaker/RPGMaker variants; anti-cheat detection covers EAC/BattlEye/Denuvo/VMProtect/GameGuard only. Kernel 5.15/5.16 boundary, vm.max_map_count tiers, and tweak class constraints already have unit tests.
 4. Environment is ready for Step 0: Docker 29.9.1 present, RTX 3050 Laptop GPU with driver 580.178.04, existing ~/.local/share/helix and legacy ~/.local/share/play state. Current branch is testing; the execution-plan markdown is untracked.

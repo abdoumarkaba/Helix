@@ -128,7 +128,7 @@ fn sysfs_write(path: &str, value: &str) -> ExitCode {
 The Wine prefix path is constructed from `exe_hash` without validation. While the hash is computed from the binary SHA256, a malicious database entry could specify a path outside the intended prefix root.
 
 **Exploitability:**  
-Low - The exe_hash is computed from the binary SHA256, making it difficult for an attacker to control. However, if play-db integration is added later with network-fetched entries, this could become exploitable.
+Low - The exe_hash is computed from the binary SHA256, making it difficult for an attacker to control.
 
 **Remediation:**
 ```rust

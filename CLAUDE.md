@@ -20,8 +20,7 @@ Windows games run at maximum performance with **zero manual configuration**.
 **THIS IS A DETERMINISTIC RUST BINARY. NOT AN AI AGENT SYSTEM.**
 - Ships as a compiled Rust binary with zero runtime external dependencies
 - No API keys, no network calls to AI services, no cloud-based decision making
-- All intelligence lives in compiled rule trees and the local `play-db` knowledge cache
-- AI is a DEVELOPMENT-TIME tool only (generating/validating `play-db`). NEVER part of the shipped binary
+- All intelligence lives in compiled rule trees. NEVER part of the shipped binary
 
 **Sacred invocation contract (never changes):**
 play game.exe
@@ -74,12 +73,12 @@ Modules communicate **only** via typed GameEnvironment. No direct calls between 
 - `crates/play-core/src/models/environment.rs` — all types defined, compiles
 - `crates/play-core/src/models/errors.rs` — all PlayError variants with thiserror messages
 - `crates/play-core/src/binary/pe.rs` — analyze_binary() with 17+ passing tests
-- `crates/play-db-tools/` — stub crate created to satisfy workspace
+
 - `--detect-only` flag added to helix CLI (hardware-only detection, JSON output)
 
 ### Before First Commit (in progress)
 - [x] `DESIGN.md` — Plan→Confirm→Execute, module contracts, error philosophy
-- [x] Workspace `Cargo.toml` (four crates: `play-cli`, `play-core`, `play-helper`, `play-db-tools`)
+- [x] Workspace `Cargo.toml` (three crates: `play-cli`, `play-core`, `play-helper`)
 - [x] `.cargo/config.toml` with `-D warnings`
 - [x] `rustfmt.toml`
 - [x] `.github/workflows/ci.yml` (fmt + clippy + test on PR; detect-only smoke test)
@@ -87,7 +86,7 @@ Modules communicate **only** via typed GameEnvironment. No direct calls between 
 - [x] `tests/fixtures/binaries/` — fixture directory + README (builder in crates/play-core)
 - [ ] `GPL-3.0` LICENSE file
 - [ ] `CONTRIBUTING.md`
-- [ ] `play-db` repository scaffold
+
 - [ ] `--detect-only` CLI flag (implemented)
 
 ### Not Yet Started
