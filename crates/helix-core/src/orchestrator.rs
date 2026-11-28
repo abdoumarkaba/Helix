@@ -1536,17 +1536,23 @@ impl Orchestrator {
         use std::path::Path;
         // pkexec availability
         if self.cmd_runner.run_command("pkexec", &["--version"]).is_err() {
-            self.report_progress("Warning: pkexec not found; system tweaks requiring privileges will fail.");
+            self.report_progress(
+                "Warning: pkexec not found; system tweaks requiring privileges will fail.",
+            );
         }
         // helix-helper binary on PATH
         if self.cmd_runner.run_command("helix-helper", &["--version"]).is_err()
             && self.cmd_runner.run_command("play-helper", &["--version"]).is_err()
         {
-            self.report_progress("Warning: helix-helper not found on PATH; privileged tweaks may be unavailable.");
+            self.report_progress(
+                "Warning: helix-helper not found on PATH; privileged tweaks may be unavailable.",
+            );
         }
         // polkit policy file
         if !Path::new("/usr/share/polkit-1/actions/com.github.abdoumarkt.play.policy").exists() {
-            self.report_progress("Warning: polkit policy not installed; password prompts may fail.");
+            self.report_progress(
+                "Warning: polkit policy not installed; password prompts may fail.",
+            );
         }
     }
 
@@ -1731,7 +1737,8 @@ mod tests {
                         dxvk_installed: false,
                         proton_available: false,
                         vulkan_available: false,
-                        mangohud_installed: false,                    },
+                        mangohud_installed: false,
+                    },
                 },
                 graphics: crate::models::environment::GraphicsConfig {
                     translation_layer: crate::models::environment::TranslationLayer::Native,

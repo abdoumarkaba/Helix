@@ -611,7 +611,9 @@ impl<'a> PlanBuilder<'a> {
                 // (nvidia-container-toolkit), so no distro package is requested.
                 let _ = self.env.hardware.gaming_tools.vulkan_available;
             },
-            GpuVendor::AMD | GpuVendor::Intel if !self.env.hardware.gaming_tools.vulkan_available => {
+            GpuVendor::AMD | GpuVendor::Intel
+                if !self.env.hardware.gaming_tools.vulkan_available =>
+            {
                 packages.push(RequiredPackage {
                     name: "mesa-vulkan-drivers".to_owned(),
                     reason: "Mesa Vulkan drivers for AMD/Intel GPUs.".to_owned(),
