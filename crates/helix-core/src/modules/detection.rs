@@ -394,6 +394,43 @@ pub fn detect_memory(proc_root: &Path) -> MemoryProfile {
 // GPU detection
 // ---------------------------------------------------------------------------
 
+/// Parse a single `lspci -mm` output line into its (possibly multi-word, quoted) fields.
+///
+/// `lspci -mm` prints one record per line where each field is either an
+/// unquoted token (e.g. the PCI slot `00:02.0`) or a double-quoted string
+/// that may contain spaces (e.g. `"VGA compatible controller"`). Splitting
+/// on whitespace breaks those quoted fields, so we parse quotes explicitly.
+fn parse_lspci_mm_fields(line: &str) -> Vec<String> {
+    let mut fields: Vec<String> = Vec::new();
+    let mut current = String::new();
+    let mut in_quotes = false;
+    let mut has_content = false;
+
+    for c in line.chars() {
+        match c {
+            '"' => {
+                in_quotes = !in_quotes;
+                has_content = true;
+            },
+            ' ' | '\t' if !in_quotes => {
+                if has_content {
+                    fields.push(current.trim().to_string());
+                    current.clear();
+                    has_content = false;
+                }
+            },
+            _ => {
+                current.push(c);
+                has_content = true;
+            },
+        }
+    }
+    if has_content {
+        fields.push(current.trim().to_string());
+    }
+    fields
+}
+
 /// Detect GPU from lspci (best method, gives vendor:device IDs).
 /// Returns None if lspci is not available or no GPU found.
 pub fn detect_gpu_lspci(cmd_runner: &dyn CommandRunner) -> Option<GpuProfile> {
@@ -419,17 +456,15 @@ pub fn detect_gpu_lspci(cmd_runner: &dyn CommandRunner) -> Option<GpuProfile> {
 
         debug!("Found GPU line: {}", line);
 
-        // lspci -mm format: slot Class Vendor Device SVendor SDevice
-        // The actual output uses space-separated quoted fields, not tab-separated
-        // Example: 01:00.0 "VGA compatible controller" "NVIDIA Corporation" "GA107BM / GN20-P0-R-K2 [GeForce RTX 3050 6GB Laptop GPU]" -ra1 -p00 "Dell" "Device 0bf8"
-        // Parse by extracting quoted strings
-        let parts: Vec<&str> = line.split_whitespace().collect();
-        debug!("Line parts count: {}", parts.len());
+        // lspci -mm format: slot "Class" "Vendor" "Device" ...
+        // Fields may be quoted strings containing spaces, so parse quotes.
+        let fields = parse_lspci_mm_fields(line);
+        debug!("Line fields count: {}", fields.len());
 
-        // Find the vendor name (position 2, quoted) and device name (position 3, quoted)
-        if parts.len() >= 4 {
-            let vendor_name = parts.get(2).unwrap_or(&"").trim_matches('"');
-            let device_name = parts.get(3).unwrap_or(&"").trim_matches('"');
+        // fields[0]=slot, [1]=class, [2]=vendor, [3]=device
+        if fields.len() >= 4 {
+            let vendor_name = fields.get(2).map(|s| s.as_str()).unwrap_or("");
+            let device_name = fields.get(3).map(|s| s.as_str()).unwrap_or("");
 
             debug!("Vendor name: {}", vendor_name);
             debug!("Device name: {}", device_name);
@@ -690,9 +725,7 @@ pub fn detect_gpu_with_fallbacks(cmd_runner: &dyn CommandRunner) -> GpuProfile {
     }
 
     // All methods failed - use safe defaults
-    warn!("All GPU detection methods failed (nvidia-smi, lspci, vulkaninfo). Using safe defaults.");
-    warn!("Install pciutils for GPU detection: sudo dnf install pciutils");
-    warn!("Install vulkan-tools for GPU detection: sudo dnf install vulkan-tools");
+    info!("No GPU detected via nvidia-smi/lspci/vulkaninfo; using safe defaults (CPU integrated graphics may still be used by the driver stack).");
     info!(vendor = ?GpuVendor::Unknown, method = "fallback", "gpu detection");
 
     GpuProfile {
@@ -1175,8 +1208,15 @@ pub fn detect_gaming_tools(
         info!("Proton compatibility tools not found");
     }
 
-    // Check vulkan (via vulkaninfo)
-    let vulkan_available = cmd_runner.run_command("vulkaninfo", &["--summary"]).is_ok();
+    // Check vulkan (via vulkaninfo OR presence of the Vulkan loader library)
+    let vulkan_available = cmd_runner.run_command("vulkaninfo", &["--summary"]).is_ok()
+        || [
+            "/usr/lib/libvulkan.so.1",
+            "/usr/lib64/libvulkan.so.1",
+            "/usr/lib/x86_64-linux-gnu/libvulkan.so.1",
+        ]
+        .iter()
+        .any(|p| std::path::Path::new(p).exists());
     if vulkan_available {
         info!("Vulkan available");
     } else {

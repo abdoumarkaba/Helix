@@ -515,16 +515,6 @@ impl<'a> PlanBuilder<'a> {
             });
         }
 
-        // Check vulkan tools
-        let vulkan_available = self.env.hardware.gaming_tools.vulkan_available;
-        if !vulkan_available {
-            packages.push(RequiredPackage {
-                name: "vulkan-tools".to_owned(),
-                reason: "Vulkan tools for GPU detection and debugging.".to_owned(),
-                already_installed: false,
-            });
-        }
-
         // Check MangoHud (promoted from hint-only to provisioned component)
         if !self.env.hardware.gaming_tools.mangohud_installed {
             packages.push(RequiredPackage {

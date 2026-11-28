@@ -261,7 +261,7 @@ fn display_error_with_context(
         ],
         PlayError::NoRunnerAvailable { .. } => vec![
             "Check that ProtonGE runners are installed".to_string(),
-            "Install required tools (pciutils, vulkan-tools)".to_string(),
+            "Install required tools (pciutils)".to_string(),
             format!("Check the log file for details: {}", log_path.display()),
             "Try a different game or check runner compatibility".to_string(),
         ],
