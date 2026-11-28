@@ -5,9 +5,16 @@
 //! Provides a trait-based abstraction over various Linux distro package managers
 //! (apt, dnf, pacman, zypper) and detection logic to identify the available manager.
 
-use std::process::Command;
-
 use crate::models::errors::PlayError;
+use crate::modules::detection::CommandRunner;
+
+fn running_as_root() -> bool {
+    std::fs::read_to_string("/proc/self/status")
+        .ok()
+        .and_then(|s| s.lines().find(|l| l.starts_with("Uid:")).map(|l| l.to_owned()))
+        .and_then(|l| l.split_whitespace().nth(1).map(|u| u == "0"))
+        .unwrap_or(false)
+}
 
 // ---------------------------------------------------------------------------
 // Package-manager abstraction
@@ -22,7 +29,6 @@ pub enum Capability {
     VulkanTools,
     WineBase,
     CabExtract,
-    // GPU driver / Vulkan provisioning (P1)
     GpuDriverNvidia,
     GpuDriverMesa,
     VulkanLoader,
@@ -39,137 +45,100 @@ pub enum Capability {
 }
 
 /// Trait for distro package managers.
-///
-/// Each implementation knows how to install packages and map
-/// a [`Capability`] to the correct package name on its distro.
 pub trait PackageManager: Send + Sync {
-    /// Prepare multiarch support (e.g. i386) before installing 32-bit packages.
-    /// Default is a no-op for distros that do not require explicit multiarch setup.
     fn prepare_multiarch(&self) -> Result<(), PlayError> {
         Ok(())
     }
-
-    /// Human-readable name, e.g. `"apt"`, `"dnf"`, `"pacman"`.
     fn name(&self) -> &'static str;
-
-    /// Check if a package is already installed.
     fn is_installed(&self, package: &str) -> bool;
-
-    /// Install one or more packages. Returns the first error encountered.
     fn install(&self, packages: &[&str]) -> Result<(), PlayError>;
-
-    /// Map a capability to the correct package name, or `None` if unsupported.
     fn package_for(&self, capability: Capability) -> Option<&'static str>;
 }
 
-pub struct AptPm;
+macro_rules! pm_struct {
+    ($name:ident) => {
+        pub struct $name {
+            runner: Box<dyn CommandRunner>,
+        }
+        impl $name {
+            pub fn new(runner: Box<dyn CommandRunner>) -> Self {
+                Self { runner }
+            }
+        }
+        impl Default for $name {
+            fn default() -> Self {
+                Self { runner: Box::new(crate::modules::detection::RealCommandRunner) }
+            }
+        }
+    };
+}
+
+pm_struct!(AptPm);
+pm_struct!(DnfPm);
+pm_struct!(PacmanPm);
+pm_struct!(ZypperPm);
 
 impl PackageManager for AptPm {
     fn prepare_multiarch(&self) -> Result<(), PlayError> {
-        // Enable i386 multiarch (idempotent) and refresh package lists.
-        let _ = std::process::Command::new("sudo")
-            .args(["dpkg", "--add-architecture", "i386"])
-            .output();
-        let output = std::process::Command::new("sudo")
-            .args(["apt-get", "update"])
-            .output()
-            .map_err(|e| PlayError::PackageInstall {
+        let _ = if running_as_root() {
+            self.runner.run_command("dpkg", &["--add-architecture", "i386"])
+        } else {
+            self.runner.run_command("sudo", &["dpkg", "--add-architecture", "i386"])
+        };
+        let output = if running_as_root() {
+            self.runner.run_command("apt-get", &["update"])
+        } else {
+            self.runner.run_command("sudo", &["apt-get", "update"])
+        };
+        match output {
+            Ok(_) => Ok(()),
+            Err(e) => Err(PlayError::PackageInstall {
                 pm: "apt".into(),
                 package: "multiarch".into(),
-                stderr: e.to_string(),
-            })?;
-        if !output.status.success() {
-            return Err(PlayError::PackageInstall {
-                pm: "apt".into(),
-                package: "multiarch".into(),
-                stderr: String::from_utf8_lossy(&output.stderr).to_string(),
-            });
+                stderr: e,
+            }),
         }
-        Ok(())
     }
-
     fn name(&self) -> &'static str {
         "apt"
     }
-
     fn is_installed(&self, package: &str) -> bool {
-        // Check via package manager first
-        if Command::new("dpkg")
-            .args(["-s", package])
-            .output()
-            .map(|o| o.status.success())
-            .unwrap_or(false)
-        {
+        if self.runner.run_command("dpkg", &["-s", package]).is_ok() {
             return true;
         }
-
-        // Also check for common binary if package check fails
         match package {
-            "wine64" | "wine32" | "wine" => Command::new("wine")
-                .arg("--version")
-                .output()
-                .map(|o| o.status.success())
-                .unwrap_or(false),
-            "libvulkan1:i386" | "vulkan-loader.i686" => Command::new("vulkaninfo")
-                .arg("--summary")
-                .output()
-                .map(|o| o.status.success())
-                .unwrap_or(false),
-            "mangohud" => Command::new("mangohud")
-                .arg("--version")
-                .output()
-                .map(|o| o.status.success())
-                .unwrap_or(false),
-            "tar" => Command::new("tar")
-                .arg("--version")
-                .output()
-                .map(|o| o.status.success())
-                .unwrap_or(false),
-            "zstd" => Command::new("zstd")
-                .arg("--version")
-                .output()
-                .map(|o| o.status.success())
-                .unwrap_or(false),
-            "curl" => Command::new("curl")
-                .arg("--version")
-                .output()
-                .map(|o| o.status.success())
-                .unwrap_or(false),
+            "wine64" | "wine32" | "wine" => self.runner.run_command("wine", &["--version"]).is_ok(),
+            "libvulkan1:i386" | "vulkan-loader.i686" => {
+                self.runner.run_command("vulkaninfo", &["--summary"]).is_ok()
+            },
+            "mangohud" => self.runner.run_command("mangohud", &["--version"]).is_ok(),
+            "tar" => self.runner.run_command("tar", &["--version"]).is_ok(),
+            "zstd" => self.runner.run_command("zstd", &["--version"]).is_ok(),
+            "curl" => self.runner.run_command("curl", &["--version"]).is_ok(),
             "gamemode" => {
-                Command::new("gamemoderun").output().map(|o| o.status.success()).unwrap_or(false)
-                    || Command::new("gamemode")
-                        .arg("--version")
-                        .output()
-                        .map(|o| o.status.success())
-                        .unwrap_or(false)
+                self.runner.run_command("gamemoderun", &[]).is_ok()
+                    || self.runner.run_command("gamemode", &["--version"]).is_ok()
             },
             _ => false,
         }
     }
-
     fn install(&self, packages: &[&str]) -> Result<(), PlayError> {
-        // Try with sudo first (for interactive terminals)
-        let output = Command::new("sudo")
-            .args(["apt-get", "install", "-y"])
-            .args(packages)
-            .output()
-            .map_err(|e| PlayError::PackageInstall {
+        let (program, base_args): (&str, Vec<&str>) = if running_as_root() {
+            ("apt-get", vec!["install", "-y"])
+        } else {
+            ("sudo", vec!["apt-get", "install", "-y"])
+        };
+        let mut full_args = base_args;
+        full_args.extend_from_slice(packages);
+        match self.runner.run_command(program, &full_args) {
+            Ok(_) => Ok(()),
+            Err(e) => Err(PlayError::PackageInstall {
                 pm: "apt".into(),
                 package: packages.join(", "),
-                stderr: e.to_string(),
-            })?;
-
-        if !output.status.success() {
-            let stderr = String::from_utf8_lossy(&output.stderr);
-            return Err(PlayError::PackageInstall {
-                pm: "apt".into(),
-                package: packages.join(", "),
-                stderr: stderr.to_string(),
-            });
+                stderr: e,
+            }),
         }
-        Ok(())
     }
-
     fn package_for(&self, cap: Capability) -> Option<&'static str> {
         match cap {
             Capability::GameMode => Some("gamemode"),
@@ -195,91 +164,45 @@ impl PackageManager for AptPm {
     }
 }
 
-pub struct DnfPm;
-
 impl PackageManager for DnfPm {
     fn name(&self) -> &'static str {
         "dnf"
     }
-
     fn is_installed(&self, package: &str) -> bool {
-        // Check via package manager first
-        if Command::new("rpm")
-            .args(["-q", package])
-            .output()
-            .map(|o| o.status.success())
-            .unwrap_or(false)
-        {
+        if self.runner.run_command("rpm", &["-q", package]).is_ok() {
             return true;
         }
-
-        // Also check for common binary if package check fails
-        // (some packages like wine might be meta-packages)
         match package {
-            "wine" => Command::new("wine")
-                .arg("--version")
-                .output()
-                .map(|o| o.status.success())
-                .unwrap_or(false),
-            "vulkan-loader.i686" => Command::new("vulkaninfo")
-                .arg("--summary")
-                .output()
-                .map(|o| o.status.success())
-                .unwrap_or(false),
-            "mangohud" => Command::new("mangohud")
-                .arg("--version")
-                .output()
-                .map(|o| o.status.success())
-                .unwrap_or(false),
-            "tar" => Command::new("tar")
-                .arg("--version")
-                .output()
-                .map(|o| o.status.success())
-                .unwrap_or(false),
-            "zstd" => Command::new("zstd")
-                .arg("--version")
-                .output()
-                .map(|o| o.status.success())
-                .unwrap_or(false),
-            "curl" => Command::new("curl")
-                .arg("--version")
-                .output()
-                .map(|o| o.status.success())
-                .unwrap_or(false),
+            "wine" => self.runner.run_command("wine", &["--version"]).is_ok(),
+            "vulkan-loader.i686" => self.runner.run_command("vulkaninfo", &["--summary"]).is_ok(),
+            "mangohud" => self.runner.run_command("mangohud", &["--version"]).is_ok(),
+            "tar" => self.runner.run_command("tar", &["--version"]).is_ok(),
+            "zstd" => self.runner.run_command("zstd", &["--version"]).is_ok(),
+            "curl" => self.runner.run_command("curl", &["--version"]).is_ok(),
             "gamemode" => {
-                Command::new("gamemoderun").output().map(|o| o.status.success()).unwrap_or(false)
-                    || Command::new("gamemode")
-                        .arg("--version")
-                        .output()
-                        .map(|o| o.status.success())
-                        .unwrap_or(false)
+                self.runner.run_command("gamemoderun", &[]).is_ok()
+                    || self.runner.run_command("gamemode", &["--version"]).is_ok()
             },
             _ => false,
         }
     }
-
     fn install(&self, packages: &[&str]) -> Result<(), PlayError> {
-        // Try with sudo first (for interactive terminals)
-        let output =
-            Command::new("sudo").args(["dnf", "install", "-y"]).args(packages).output().map_err(
-                |e| PlayError::PackageInstall {
-                    pm: "dnf".into(),
-                    package: packages.join(", "),
-                    stderr: e.to_string(),
-                },
-            )?;
-
-        if !output.status.success() {
-            let stderr = String::from_utf8_lossy(&output.stderr);
-            return Err(PlayError::PackageInstall {
+        let (program, base_args): (&str, Vec<&str>) = if running_as_root() {
+            ("dnf", vec!["install", "-y"])
+        } else {
+            ("sudo", vec!["dnf", "install", "-y"])
+        };
+        let mut full_args = base_args;
+        full_args.extend_from_slice(packages);
+        match self.runner.run_command(program, &full_args) {
+            Ok(_) => Ok(()),
+            Err(e) => Err(PlayError::PackageInstall {
                 pm: "dnf".into(),
                 package: packages.join(", "),
-                stderr: stderr.to_string(),
-            });
+                stderr: e,
+            }),
         }
-        Ok(())
     }
-
     fn package_for(&self, cap: Capability) -> Option<&'static str> {
         match cap {
             Capability::GameMode => Some("gamemode"),
@@ -305,96 +228,48 @@ impl PackageManager for DnfPm {
     }
 }
 
-pub struct PacmanPm;
-
 impl PackageManager for PacmanPm {
     fn name(&self) -> &'static str {
         "pacman"
     }
-
     fn is_installed(&self, package: &str) -> bool {
-        // Check via package manager first
-        if Command::new("pacman")
-            .args(["-Q", package])
-            .output()
-            .map(|o| o.status.success())
-            .unwrap_or(false)
-        {
+        if self.runner.run_command("pacman", &["-Q", package]).is_ok() {
             return true;
         }
-
-        // Also check for common binary if package check fails
         match package {
-            "wine" => Command::new("wine")
-                .arg("--version")
-                .output()
-                .map(|o| o.status.success())
-                .unwrap_or(false),
-            "lib32-vulkan-icd-loader" => Command::new("vulkaninfo")
-                .arg("--summary")
-                .output()
-                .map(|o| o.status.success())
-                .unwrap_or(false),
-            "lib32-glibc" => Command::new("wine")
-                .arg("--version")
-                .output()
-                .map(|o| o.status.success())
-                .unwrap_or(false),
-            "mangohud" => Command::new("mangohud")
-                .arg("--version")
-                .output()
-                .map(|o| o.status.success())
-                .unwrap_or(false),
-            "tar" => Command::new("tar")
-                .arg("--version")
-                .output()
-                .map(|o| o.status.success())
-                .unwrap_or(false),
-            "zstd" => Command::new("zstd")
-                .arg("--version")
-                .output()
-                .map(|o| o.status.success())
-                .unwrap_or(false),
-            "curl" => Command::new("curl")
-                .arg("--version")
-                .output()
-                .map(|o| o.status.success())
-                .unwrap_or(false),
+            "wine" => self.runner.run_command("wine", &["--version"]).is_ok(),
+            "lib32-vulkan-icd-loader" => {
+                self.runner.run_command("vulkaninfo", &["--summary"]).is_ok()
+            },
+            "lib32-glibc" => self.runner.run_command("wine", &["--version"]).is_ok(),
+            "mangohud" => self.runner.run_command("mangohud", &["--version"]).is_ok(),
+            "tar" => self.runner.run_command("tar", &["--version"]).is_ok(),
+            "zstd" => self.runner.run_command("zstd", &["--version"]).is_ok(),
+            "curl" => self.runner.run_command("curl", &["--version"]).is_ok(),
             "gamemode" => {
-                Command::new("gamemoderun").output().map(|o| o.status.success()).unwrap_or(false)
-                    || Command::new("gamemode")
-                        .arg("--version")
-                        .output()
-                        .map(|o| o.status.success())
-                        .unwrap_or(false)
+                self.runner.run_command("gamemoderun", &[]).is_ok()
+                    || self.runner.run_command("gamemode", &["--version"]).is_ok()
             },
             _ => false,
         }
     }
-
     fn install(&self, packages: &[&str]) -> Result<(), PlayError> {
-        // Try with sudo first (for interactive terminals)
-        let output = Command::new("sudo")
-            .args(["pacman", "-S", "--noconfirm"])
-            .args(packages)
-            .output()
-            .map_err(|e| PlayError::PackageInstall {
+        let (program, base_args): (&str, Vec<&str>) = if running_as_root() {
+            ("pacman", vec!["-S", "--noconfirm"])
+        } else {
+            ("sudo", vec!["pacman", "-S", "--noconfirm"])
+        };
+        let mut full_args = base_args;
+        full_args.extend_from_slice(packages);
+        match self.runner.run_command(program, &full_args) {
+            Ok(_) => Ok(()),
+            Err(e) => Err(PlayError::PackageInstall {
                 pm: "pacman".into(),
                 package: packages.join(", "),
-                stderr: e.to_string(),
-            })?;
-
-        if !output.status.success() {
-            let stderr = String::from_utf8_lossy(&output.stderr);
-            return Err(PlayError::PackageInstall {
-                pm: "pacman".into(),
-                package: packages.join(", "),
-                stderr: stderr.to_string(),
-            });
+                stderr: e,
+            }),
         }
-        Ok(())
     }
-
     fn package_for(&self, cap: Capability) -> Option<&'static str> {
         match cap {
             Capability::GameMode => Some("gamemode"),
@@ -420,96 +295,46 @@ impl PackageManager for PacmanPm {
     }
 }
 
-pub struct ZypperPm;
-
 impl PackageManager for ZypperPm {
     fn name(&self) -> &'static str {
         "zypper"
     }
-
     fn is_installed(&self, package: &str) -> bool {
-        // Check via package manager first
-        if Command::new("rpm")
-            .args(["-q", package])
-            .output()
-            .map(|o| o.status.success())
-            .unwrap_or(false)
-        {
+        if self.runner.run_command("rpm", &["-q", package]).is_ok() {
             return true;
         }
-
-        // Also check for common binary if package check fails
         match package {
-            "wine" => Command::new("wine")
-                .arg("--version")
-                .output()
-                .map(|o| o.status.success())
-                .unwrap_or(false),
-            "libvulkan1-32bit" => Command::new("vulkaninfo")
-                .arg("--summary")
-                .output()
-                .map(|o| o.status.success())
-                .unwrap_or(false),
-            "wine-32bit" => Command::new("wine")
-                .arg("--version")
-                .output()
-                .map(|o| o.status.success())
-                .unwrap_or(false),
-            "mangohud" => Command::new("mangohud")
-                .arg("--version")
-                .output()
-                .map(|o| o.status.success())
-                .unwrap_or(false),
-            "tar" => Command::new("tar")
-                .arg("--version")
-                .output()
-                .map(|o| o.status.success())
-                .unwrap_or(false),
-            "zstd" => Command::new("zstd")
-                .arg("--version")
-                .output()
-                .map(|o| o.status.success())
-                .unwrap_or(false),
-            "curl" => Command::new("curl")
-                .arg("--version")
-                .output()
-                .map(|o| o.status.success())
-                .unwrap_or(false),
+            "wine" => self.runner.run_command("wine", &["--version"]).is_ok(),
+            "libvulkan1-32bit" => self.runner.run_command("vulkaninfo", &["--summary"]).is_ok(),
+            "wine-32bit" => self.runner.run_command("wine", &["--version"]).is_ok(),
+            "mangohud" => self.runner.run_command("mangohud", &["--version"]).is_ok(),
+            "tar" => self.runner.run_command("tar", &["--version"]).is_ok(),
+            "zstd" => self.runner.run_command("zstd", &["--version"]).is_ok(),
+            "curl" => self.runner.run_command("curl", &["--version"]).is_ok(),
             "gamemode" => {
-                Command::new("gamemoderun").output().map(|o| o.status.success()).unwrap_or(false)
-                    || Command::new("gamemode")
-                        .arg("--version")
-                        .output()
-                        .map(|o| o.status.success())
-                        .unwrap_or(false)
+                self.runner.run_command("gamemoderun", &[]).is_ok()
+                    || self.runner.run_command("gamemode", &["--version"]).is_ok()
             },
             _ => false,
         }
     }
-
     fn install(&self, packages: &[&str]) -> Result<(), PlayError> {
-        // Try with sudo first (for interactive terminals)
-        let output = Command::new("sudo")
-            .args(["zypper", "install", "-y"])
-            .args(packages)
-            .output()
-            .map_err(|e| PlayError::PackageInstall {
+        let (program, base_args): (&str, Vec<&str>) = if running_as_root() {
+            ("zypper", vec!["install", "-y"])
+        } else {
+            ("sudo", vec!["zypper", "install", "-y"])
+        };
+        let mut full_args = base_args;
+        full_args.extend_from_slice(packages);
+        match self.runner.run_command(program, &full_args) {
+            Ok(_) => Ok(()),
+            Err(e) => Err(PlayError::PackageInstall {
                 pm: "zypper".into(),
                 package: packages.join(", "),
-                stderr: e.to_string(),
-            })?;
-
-        if !output.status.success() {
-            let stderr = String::from_utf8_lossy(&output.stderr);
-            return Err(PlayError::PackageInstall {
-                pm: "zypper".into(),
-                package: packages.join(", "),
-                stderr: stderr.to_string(),
-            });
+                stderr: e,
+            }),
         }
-        Ok(())
     }
-
     fn package_for(&self, cap: Capability) -> Option<&'static str> {
         match cap {
             Capability::GameMode => Some("gamemode"),
@@ -535,31 +360,21 @@ impl PackageManager for ZypperPm {
     }
 }
 
-/// Detect the available package manager and return the appropriate implementation.
-///
-/// Checks in order: apt, dnf, pacman, zypper. Returns the first found.
-/// Uses `cmd_runner` for testability instead of calling `Command::new` directly.
-/// Returns an error only if no supported package manager is found.
 pub fn detect_package_manager(
     cmd_runner: &dyn crate::modules::detection::CommandRunner,
 ) -> Result<Box<dyn PackageManager>, PlayError> {
-    // apt
     if cmd_runner.run_command("apt", &["--version"]).map(|_| true).unwrap_or(false) {
-        return Ok(Box::new(AptPm));
+        return Ok(Box::new(AptPm::new(cmd_runner.clone_boxed())));
     }
-    // dnf / yum
     if cmd_runner.run_command("dnf", &["--version"]).map(|_| true).unwrap_or(false) {
-        return Ok(Box::new(DnfPm));
+        return Ok(Box::new(DnfPm::new(cmd_runner.clone_boxed())));
     }
-    // pacman
     if cmd_runner.run_command("pacman", &["--version"]).map(|_| true).unwrap_or(false) {
-        return Ok(Box::new(PacmanPm));
+        return Ok(Box::new(PacmanPm::new(cmd_runner.clone_boxed())));
     }
-    // zypper (SUSE / openSUSE)
     if cmd_runner.run_command("zypper", &["--version"]).map(|_| true).unwrap_or(false) {
-        return Ok(Box::new(ZypperPm));
+        return Ok(Box::new(ZypperPm::new(cmd_runner.clone_boxed())));
     }
-
     Err(PlayError::UnsupportedDistro { distro: "unknown".into() })
 }
 
@@ -588,16 +403,16 @@ mod tests {
 
     #[test]
     fn pm_names() {
-        assert_eq!(AptPm.name(), "apt");
-        assert_eq!(DnfPm.name(), "dnf");
-        assert_eq!(PacmanPm.name(), "pacman");
-        assert_eq!(ZypperPm.name(), "zypper");
+        assert_eq!(AptPm::default().name(), "apt");
+        assert_eq!(DnfPm::default().name(), "dnf");
+        assert_eq!(PacmanPm::default().name(), "pacman");
+        assert_eq!(ZypperPm::default().name(), "zypper");
     }
 
     #[test]
     fn package_for_all_capabilities() {
         use Capability::*;
-        let apt = AptPm;
+        let apt = AptPm::default();
         for cap in [
             GameMode,
             MangoHud,
@@ -621,7 +436,7 @@ mod tests {
         ] {
             assert!(apt.package_for(cap).is_some());
         }
-        let dnf = DnfPm;
+        let dnf = DnfPm::default();
         for cap in [
             GameMode,
             MangoHud,
@@ -645,7 +460,7 @@ mod tests {
         ] {
             assert!(dnf.package_for(cap).is_some());
         }
-        let pacman = PacmanPm;
+        let pacman = PacmanPm::default();
         for cap in [
             GameMode,
             MangoHud,
@@ -669,7 +484,7 @@ mod tests {
         ] {
             assert!(pacman.package_for(cap).is_some());
         }
-        let zypper = ZypperPm;
+        let zypper = ZypperPm::default();
         for cap in [
             GameMode,
             MangoHud,
@@ -701,28 +516,24 @@ mod tests {
         let pm = detect_package_manager(&runner).unwrap();
         assert_eq!(pm.name(), "apt");
     }
-
     #[test]
     fn detect_package_manager_dnf() {
         let runner = MockRunner { available: "dnf" };
         let pm = detect_package_manager(&runner).unwrap();
         assert_eq!(pm.name(), "dnf");
     }
-
     #[test]
     fn detect_package_manager_pacman() {
         let runner = MockRunner { available: "pacman" };
         let pm = detect_package_manager(&runner).unwrap();
         assert_eq!(pm.name(), "pacman");
     }
-
     #[test]
     fn detect_package_manager_zypper() {
         let runner = MockRunner { available: "zypper" };
         let pm = detect_package_manager(&runner).unwrap();
         assert_eq!(pm.name(), "zypper");
     }
-
     #[test]
     fn detect_package_manager_none() {
         let runner = MockRunner { available: "" };
